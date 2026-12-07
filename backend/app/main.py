@@ -194,7 +194,27 @@ def _record_dict(row: Reading) -> dict:
 
 def _frame(db: Session, limit: int = 10_000) -> pd.DataFrame:
     rows = db.scalars(select(Reading).order_by(desc(Reading.timestamp), desc(Reading.id)).limit(limit)).all()
-    return pd.DataFrame([_record_dict(row) for row in reversed(rows)])
+    return pd.DataFrame(
+        [_record_dict(row) for row in reversed(rows)],
+        columns=(
+            "id",
+            "timestamp",
+            "device_id",
+            "appliance_id",
+            "appliance_category",
+            "source",
+            "power_w",
+            "voltage_v",
+            "current_a",
+            "energy_kwh",
+            "operating",
+            "is_anomaly",
+            "uptime_seconds",
+            "wifi_rssi_dbm",
+            "firmware_version",
+            "status",
+        ),
+    )
 
 
 def _store_reading(data: Telemetry, db: Session) -> Reading:

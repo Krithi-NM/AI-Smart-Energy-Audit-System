@@ -25,6 +25,14 @@ def test_telemetry_ingestion_and_device_list(client):
     assert response.json()["source"] == "simulated"
     assert client.get("/api/devices").json()[0]["device_id"] == "SIM-001"
 
+def test_empty_readings_support_appliance_profiles_and_audit_report(client):
+    assert client.get("/api/appliances").json() == []
+
+    report = client.get("/api/audit-report")
+    assert report.status_code == 200
+    assert report.json()["summary"]["reading_count"] == 0
+    assert report.json()["anomaly_count"] == 0
+
 
 def test_wifi_telemetry_enters_existing_energy_audit_pipeline(client):
     response = client.post("/api/iot/telemetry", json={
