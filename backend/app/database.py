@@ -8,7 +8,18 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 
 load_dotenv()
-DATABASE_URL = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL") or "sqlite:///./energy_audit.db"
+
+
+def _database_url_from_env() -> str:
+    return (
+        os.getenv("DATABASE_URL")
+        or os.getenv("POSTGRES_URL")
+        or os.getenv("POSTGRES_DATABASE_URL")
+        or "sqlite:///./energy_audit.db"
+    )
+
+
+DATABASE_URL = _database_url_from_env()
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1)
 elif DATABASE_URL.startswith("postgresql://"):
