@@ -1,12 +1,15 @@
 import { useState, useMemo } from 'react';
 import Card from '../components/Card';
-import { useEnergyData } from '../hooks';
+import { demoReadings } from '../demoData';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import type { TooltipContentProps } from 'recharts';
 
 type FilterRange = 'day' | 'week' | 'month';
 
 // Custom tooltip for glowing dark theme persona
-const CustomTooltip = ({ active, payload, label }: any) => {
+type CustomTooltipProps = Partial<Pick<TooltipContentProps<number, string>, 'active' | 'payload' | 'label'>>;
+
+const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
   if (active && payload && payload.length) {
     return (
       <div style={{
@@ -20,7 +23,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
       }}>
         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
         <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--accent-glow)', textShadow: '0 0 10px rgba(0,212,255,0.4)' }}>
-          {payload[0].value ? payload[0].value.toFixed(4) : '0.0000'} <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>kWh</span>
+          {Number(payload[0].value ?? 0).toFixed(4)} <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>kWh</span>
         </div>
       </div>
     );
@@ -29,7 +32,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 };
 
 export default function Analytics() {
-  const { data, loading } = useEnergyData();
+  const data = demoReadings;
   const [filter, setFilter] = useState<FilterRange>('day');
 
   // Filter & calculate stats
@@ -106,7 +109,7 @@ export default function Analytics() {
     <div className="main-content">
       <div className="page-header">
         <h1 className="page-title">Analytics</h1>
-        <p className="page-subtitle">Synthetic / firmware-generated data · interval energy is summed by period</p>
+        <p className="page-subtitle">Generated demo data · interval energy is summed by period</p>
       </div>
 
       {/* Filters */}
@@ -159,19 +162,14 @@ export default function Analytics() {
 
       {/* Main chart */}
       <Card title={`Energy Consumption (${filter.toUpperCase()})`} icon="📈" animationDelay={5}>
-        {loading ? (
-          <div style={{ height: 400, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
-            Loading chart data...
-          </div>
-        ) : (
-          <div style={{ height: 450, width: '100%', marginTop: '20px', paddingRight: '20px' }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={chartData}
-                layout="vertical"
-                margin={{ top: 10, right: 30, left: 20, bottom: 20 }}
-                barSize={24}
-              >
+        <div style={{ height: 450, width: '100%', marginTop: '20px', paddingRight: '20px' }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={chartData}
+              layout="vertical"
+              margin={{ top: 10, right: 30, left: 20, bottom: 20 }}
+              barSize={24}
+            >
                 <defs>
                   <linearGradient id="barGlow" x1="0" y1="0" x2="1" y2="0">
                     <stop offset="0%" stopColor="var(--accent-cyan)" stopOpacity={0.6} />
@@ -208,10 +206,9 @@ export default function Analytics() {
                     <Cell key={`cell-${index}`} style={{ filter: 'url(#shadow)' }} />
                   ))}
                 </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       </Card>
     </div>
   );

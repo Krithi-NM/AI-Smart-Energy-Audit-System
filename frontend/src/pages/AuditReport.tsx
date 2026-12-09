@@ -1,21 +1,10 @@
-import { useEffect, useState } from 'react';
 import Card from '../components/Card';
-import { fetchAuditReport } from '../api';
-
-type Report = Awaited<ReturnType<typeof fetchAuditReport>>;
+import { demoAuditReport } from '../demoData';
 
 export default function AuditReport() {
-  const [report, setReport] = useState<Report | null>(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    fetchAuditReport()
-      .then(setReport)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Audit report is unavailable.'));
-  }, []);
+  const report = demoAuditReport;
 
   const downloadReport = () => {
-    if (!report) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
@@ -28,19 +17,16 @@ export default function AuditReport() {
     <div className="main-content">
       <div className="page-header">
         <h1 className="page-title">Audit report</h1>
-        <p className="page-subtitle">Summary, data-source labels, anomaly count, and known limitations.</p>
+        <p className="page-subtitle">Generated demo audit summary from the same readings shown on the dashboard.</p>
       </div>
-      {error && <Card title="Report unavailable" icon="⚠️"><p role="alert">{error}</p></Card>}
-      {report && <>
-        <Card title="Report overview" icon="📄">
-          <p>Generated: {new Date(report.generated_at).toLocaleString()}</p>
-          <p>Sources: {report.source.length ? report.source.join(', ') : 'No readings'}</p>
-          <p>Statistically flagged readings: {report.anomaly_count}</p>
-          <button className="btn btn-primary" onClick={downloadReport}>Download JSON report</button>
-        </Card>
-        <Card title="Energy summary" icon="📊"><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify(report.summary, null, 2)}</pre></Card>
-        <Card title="Limitations" icon="ℹ️"><ul>{report.limitations.map((item) => <li key={item}>{item}</li>)}</ul></Card>
-      </>}
+      <Card title="Report overview" icon="📄">
+        <p>Generated: {new Date(report.generated_at).toLocaleString()}</p>
+        <p>Source: Demo readings</p>
+        <p>Sample flags: {report.anomaly_count}</p>
+        <button className="btn btn-primary" onClick={downloadReport}>Download JSON report</button>
+      </Card>
+      <Card title="Energy summary" icon="📊"><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify(report.summary, null, 2)}</pre></Card>
+      <Card title="Report data" icon="ℹ️"><p>All figures in this report are generated demo values.</p></Card>
     </div>
   );
 }

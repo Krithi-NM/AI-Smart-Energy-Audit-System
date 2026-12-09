@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import Card from '../components/Card';
-import { useEnergyData } from '../hooks';
+import { demoReadings } from '../demoData';
 
 // Pre-defined Indian States & UTs
 const STATE_NAMES = [
@@ -12,35 +12,45 @@ const STATE_NAMES = [
   "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal"
 ];
 
-// Base known rates
-const STATE_RATES: Record<string, { slabs: { upTo: number; rate: number }[] }> = {
-  'Maharashtra': { slabs: [{ upTo: 100, rate: 5.31 }, { upTo: 300, rate: 8.95 }, { upTo: 500, rate: 12.25 }, { upTo: Infinity, rate: 13.0 }] },
-  'Karnataka': { slabs: [{ upTo: 100, rate: 4.75 }, { upTo: 200, rate: 6.5 }, { upTo: Infinity, rate: 7.8 }] },
-  'Delhi': { slabs: [{ upTo: 200, rate: 3.0 }, { upTo: 400, rate: 4.5 }, { upTo: 800, rate: 6.5 }, { upTo: Infinity, rate: 8.0 }] },
-  'Tamil Nadu': { slabs: [{ upTo: 100, rate: 0.0 }, { upTo: 200, rate: 2.25 }, { upTo: 400, rate: 4.5 }, { upTo: 500, rate: 6.0 }, { upTo: Infinity, rate: 8.0 }] },
-  'Kerala': { slabs: [{ upTo: 250, rate: 5.8 }, { upTo: 500, rate: 7.1 }, { upTo: Infinity, rate: 8.5 }] },
-  'Gujarat': { slabs: [{ upTo: 50, rate: 3.05 }, { upTo: 200, rate: 3.5 }, { upTo: Infinity, rate: 4.6 }] },
-  'Rajasthan': { slabs: [{ upTo: 50, rate: 4.75 }, { upTo: 150, rate: 6.5 }, { upTo: 300, rate: 7.35 }, { upTo: Infinity, rate: 7.95 }] },
-  'Punjab': { slabs: [{ upTo: 100, rate: 4.49 }, { upTo: 300, rate: 5.34 }, { upTo: Infinity, rate: 6.63 }] },
-  'Haryana': { slabs: [{ upTo: 50, rate: 2.0 }, { upTo: 150, rate: 2.5 }, { upTo: 250, rate: 5.25 }, { upTo: Infinity, rate: 7.1 }] },
-  'Uttar Pradesh': { slabs: [{ upTo: 150, rate: 5.5 }, { upTo: 300, rate: 6.0 }, { upTo: 500, rate: 6.5 }, { upTo: Infinity, rate: 7.0 }] },
-  'Madhya Pradesh': { slabs: [{ upTo: 50, rate: 4.2 }, { upTo: 150, rate: 5.1 }, { upTo: 300, rate: 6.4 }, { upTo: Infinity, rate: 6.6 }] },
-  'Bihar': { slabs: [{ upTo: 100, rate: 6.1 }, { upTo: 200, rate: 6.95 }, { upTo: Infinity, rate: 8.05 }] },
-  'West Bengal': { slabs: [{ upTo: 102, rate: 5.3 }, { upTo: 180, rate: 5.97 }, { upTo: Infinity, rate: 7.12 }] },
-  'Andhra Pradesh': { slabs: [{ upTo: 75, rate: 2.65 }, { upTo: 225, rate: 4.30 }, { upTo: Infinity, rate: 6.00 }] },
-};
-
-// Fill remaining with a generic average slab
-STATE_NAMES.forEach(state => {
-  if (!STATE_RATES[state]) {
-    STATE_RATES[state] = { slabs: [{ upTo: 100, rate: 4.5 }, { upTo: 300, rate: 6.0 }, { upTo: Infinity, rate: 7.5 }] };
-  }
-});
+const STATE_RATES: Record<string, { slabs: { upTo: number; rate: number }[] }> = Object.fromEntries(
+  STATE_NAMES.map((state, index) => {
+    const baseRate = 4.25 + (index % 8) * 0.35;
+    return [state, { slabs: [
+      { upTo: 100, rate: baseRate },
+      { upTo: 300, rate: baseRate + 1.4 },
+      { upTo: Infinity, rate: baseRate + 3.1 },
+    ] }];
+  }),
+);
 
 type Slab = { upTo: number; rate: number };
 
+function parseSlabs(value: unknown): Slab[] {
+  if (!Array.isArray(value)) throw new Error('Tariff layout must be a list.');
+  return value.map((item): Slab => {
+    if (typeof item !== 'object' || item === null) throw new Error('Tariff slab must be an object.');
+    const record = item as Record<string, unknown>;
+    const upToValue = record.upTo;
+    const upTo = upToValue === 'Infinity' || upToValue === null ? Infinity : Number(upToValue);
+    const rate = Number(record.rate);
+    if ((!Number.isFinite(upTo) && upTo !== Infinity) || upTo < 0 || !Number.isFinite(rate) || rate < 0) {
+      throw new Error('Tariff slab contains an invalid limit or rate.');
+    }
+    return { upTo, rate };
+  });
+}
+
+function parseLayouts(value: unknown): Record<string, Slab[]> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error('Tariff layouts must be an object.');
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([name, slabs]) => [name, parseSlabs(slabs)]),
+  );
+}
+
 export default function Calculator() {
-  const { data } = useEnergyData();
+  const data = demoReadings;
   const [selectedState, setSelectedState] = useState('Maharashtra');
 
   // Multi-layout custom slabs integration
@@ -50,22 +60,19 @@ export default function Calculator() {
     const saved = localStorage.getItem('userCustomLayouts');
     if (saved) {
       try {
-        const parsed = JSON.parse(saved);
-        for (const key in parsed) {
-          parsed[key] = parsed[key].map((s: any) => ({ ...s, upTo: s.upTo === 'Infinity' || s.upTo === null ? Infinity : s.upTo }));
-        }
-        return parsed;
-      } catch (e) {
-        console.error("Failed to load custom layouts", e);
+        return parseLayouts(JSON.parse(saved));
+      } catch (error) {
+        console.error('Failed to load custom layouts', error);
       }
     }
     // Backward compatibility for old single layout
     const oldSaved = localStorage.getItem('userCustomSlabs');
     if (oldSaved) {
       try {
-         const parsed = JSON.parse(oldSaved).map((s: any) => ({ ...s, upTo: s.upTo === 'Infinity' || s.upTo === null ? Infinity : s.upTo }));
-         return { 'Layout 1': parsed, 'Layout 2': defaultLayout };
-      } catch (e) {}
+        return { 'Layout 1': parseSlabs(JSON.parse(oldSaved)), 'Layout 2': defaultLayout };
+      } catch (error) {
+        console.error('Failed to load legacy custom slabs', error);
+      }
     }
     return { 'Layout 1': defaultLayout, 'Layout 2': defaultLayout };
   });
@@ -89,7 +96,10 @@ export default function Calculator() {
     return sum;
   }, [data]);
 
-  const predictedPowerWatts = latest ? latest.power : 0;
+  const latestTimestamp = latest?.timestamp;
+  const predictedPowerWatts = latestTimestamp
+    ? data.filter((record) => record.timestamp === latestTimestamp).reduce((total, record) => total + record.power, 0)
+    : 0;
   const projected24hEnergyKwh = (predictedPowerWatts / 1000) * 24;
 
   const calculateCostOfUnits = (totalUnits: number) => {
@@ -150,7 +160,7 @@ export default function Calculator() {
   }
 
   const saveCustomLayouts = () => {
-    const toSave: any = {};
+    const toSave: Record<string, { upTo: number | string; rate: number }[]> = {};
     for (const key in customLayouts) {
        toSave[key] = customLayouts[key].map(s => ({ ...s, upTo: s.upTo === Infinity ? 'Infinity' : s.upTo }));
     }
@@ -163,7 +173,7 @@ export default function Calculator() {
     <div className="main-content">
       <div className="page-header">
         <h1 className="page-title">Energy Cost Calculator</h1>
-        <p className="page-subtitle">Estimated tariff cost from synthetic interval-energy data; rates are user-editable assumptions</p>
+        <p className="page-subtitle">Demo energy-cost estimates with sample tariff slabs for every state</p>
       </div>
 
       <div className="dashboard-grid-2">
@@ -278,7 +288,7 @@ export default function Calculator() {
             
             {selectedState !== 'Custom Slabs' && STATE_RATES[selectedState] && (
               <div style={{ background: 'var(--bg-secondary)', padding: 16, borderRadius: 'var(--radius-md)', border: '1px solid var(--border-primary)' }}>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 12, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Standard Slabs for {selectedState}</div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 12, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Demo Slabs for {selectedState}</div>
                 <div style={{ display: 'grid', gap: 6 }}>
                   {STATE_RATES[selectedState].slabs.map((slab, i, arr) => {
                     const prev = i === 0 ? 0 : arr[i-1].upTo;
@@ -301,12 +311,12 @@ export default function Calculator() {
           
           <Card title="Estimated cost for latest data day" icon="🕒" glow="green" animationDelay={2}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Tariff estimate for the latest synthetic data day</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Demo tariff estimate for today</div>
               <div style={{ fontSize: '3rem', fontWeight: 800, color: 'var(--accent-green)', textShadow: '0 0 20px rgba(0,255,136,0.3)', letterSpacing: '-0.02em' }}>
                 ₹{costTillNow.toFixed(2)}
               </div>
               <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-                Synthetic energy: <span style={{color: 'var(--text-primary)'}}>{energyToday.toFixed(3)} kWh</span>
+                Demo energy: <span style={{color: 'var(--text-primary)'}}>{energyToday.toFixed(3)} kWh</span>
               </div>
             </div>
           </Card>
@@ -337,14 +347,6 @@ export default function Calculator() {
         </div>
       </div>
 
-      {/* Warnings */}
-      <div style={{ marginTop: 20 }}>
-        <Card title="Disclaimer & ML Warning" icon="⚠️" animationDelay={5} className="alert-card">
-          <p style={{ fontSize: '0.9rem', color: 'var(--status-warning)', lineHeight: 1.6 }}>
-            <strong>Assumptions:</strong> This projection holds the latest aggregated power constant for 24 hours and repeats that usage for 30 days. It is not a measured bill or an ML prediction. Replace the illustrative tariff rates with your utility's applicable rates.
-          </p>
-        </Card>
-      </div>
     </div>
   );
 }

@@ -1,6 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { useState } from 'react';
-import { useDeviceStatus } from '../hooks';
 
 const navItems = [
   { path: '/', label: 'Dashboard', icon: '⚡', section: 'Overview' },
@@ -18,9 +17,6 @@ const navItems = [
 export default function Sidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
-  const { status } = useDeviceStatus(10000);
-  const isBackendOnline = status?.backend === 'online';
-  const isSystemOnline = isBackendOnline;
 
   const grouped = navItems.reduce<Record<string, typeof navItems>>((acc, item) => {
     if (!acc[item.section]) acc[item.section] = [];
@@ -75,16 +71,16 @@ export default function Sidebar() {
 
         <div className="sidebar-footer">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="live-dot" style={{ 
-              background: isSystemOnline ? 'var(--status-online)' : 'var(--status-critical)',
-              boxShadow: `0 0 8px ${isSystemOnline ? 'var(--status-online)' : 'var(--status-critical)'}`
+            <span className="live-dot" style={{
+              background: 'var(--status-online)',
+              boxShadow: '0 0 8px var(--status-online)'
             }} />
-            <span style={{ 
-              color: isSystemOnline ? 'var(--accent-green)' : 'var(--status-critical)', 
+            <span style={{
+              color: 'var(--accent-green)',
               fontSize: '0.7rem', 
               fontWeight: 500 
             }}>
-              {isSystemOnline ? 'System Active' : 'System Degraded'}
+              Demo Active
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
@@ -92,7 +88,7 @@ export default function Sidebar() {
               {location.pathname === '/' ? 'Dashboard' : location.pathname.slice(1).charAt(0).toUpperCase() + location.pathname.slice(2)} · v1.0
             </div>
             <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-              ESP32: {status?.esp32 ?? 'checking'}
+              ESP32 connected · COM3
             </span>
           </div>
         </div>
